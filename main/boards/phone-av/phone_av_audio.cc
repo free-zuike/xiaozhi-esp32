@@ -180,7 +180,10 @@ void PhoneMicStream::Task() {
 
         if (!primed_) {
             if (!PrimePhoneTalkRoute()) {
-                vTaskDelay(pdMS_TO_TICKS(1000));
+                // The phone app is unreachable; hammering it every second used
+                // to churn lwIP sockets until the HTTP server on the board
+                // wedged. Back off while the app is away.
+                vTaskDelay(pdMS_TO_TICKS(10000));
                 continue;
             }
             primed_ = true;
@@ -194,14 +197,14 @@ void PhoneMicStream::Task() {
         if (auto opened = http->Open("GET", url); !opened) {
             ESP_LOGW(TAG, "Failed to open phone microphone stream");
             http->Close();
-            vTaskDelay(pdMS_TO_TICKS(1000));
+            vTaskDelay(pdMS_TO_TICKS(10000));
             continue;
         }
         auto status = http->GetStatusCode();
         if (!status || *status != 200) {
             ESP_LOGW(TAG, "Phone microphone stream rejected the request");
             http->Close();
-            vTaskDelay(pdMS_TO_TICKS(1000));
+            vTaskDelay(pdMS_TO_TICKS(5000));
             continue;
         }
 

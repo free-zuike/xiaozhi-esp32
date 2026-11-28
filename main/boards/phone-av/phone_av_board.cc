@@ -1274,6 +1274,8 @@ private:
             wr.SetInt("lcd_bringup", (s_lcd_variant + 1) % variant_count);
         }
         const LcdVariant& v = kVariants[s_lcd_variant];
+        lcd_variant_index_ = s_lcd_variant + 1;
+        lcd_variant_name_ = v.name;
         ESP_LOGW(TAG,
                  "LCD bring-up variant %d/%d: %s (data pins mosi=%d clk=%d unchanged)",
                  s_lcd_variant + 1, variant_count, v.name, PHONE_AV_HW_DISP_MOSI,
@@ -1394,6 +1396,8 @@ private:
 
     std::atomic<bool> network_ready_{false};
     std::atomic<bool> auto_listen_{false};
+    int lcd_variant_index_ = 0;
+    std::string lcd_variant_name_;
     NetworkEventCallback user_network_event_callback_;
     esp_timer_handle_t auto_listen_timer_{nullptr};
     Button boot_button_;
@@ -1549,6 +1553,8 @@ esp_err_t PhoneAvStatusHandler(httpd_req_t* req) {
         "  \"speaker_samples\": " + std::to_string(sp_samples) + ",\n" +
         "  \"uptime_ms\": " + std::to_string(up) + ",\n" +
         "  \"reset_reason\": \"" + rr + "\",\n" +
+        "  \"lcd_variant\": " + std::to_string(board->lcd_variant_index_) + ",\n" +
+        "  \"lcd_variant_name\": \"" + board->lcd_variant_name_ + "\",\n" +
         "  \"assets_valid\": " + (assets_valid ? "true" : "false") + ",\n" +
         "  \"screen_status\": \"" + screen_status + "\",\n" +
         "  \"screen_emotion\": \"" + screen_emotion + "\",\n" +
