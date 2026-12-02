@@ -1310,6 +1310,10 @@ private:
         esp_lcd_panel_invert_color(panel, PHONE_AV_HW_DISP_INVERT);
         esp_lcd_panel_swap_xy(panel, PHONE_AV_HW_DISP_SWAP_XY);
         esp_lcd_panel_mirror(panel, PHONE_AV_HW_DISP_MIRROR_X, PHONE_AV_HW_DISP_MIRROR_Y);
+        /* ST7789 keeps its output disabled after init until DISPON; send it
+         * before the colour self-test or the flashes stay invisible until
+         * LcdDisplay's own "Turning display on" two seconds later. */
+        esp_lcd_panel_disp_on_off(panel, true);
 
         /* Turn the backlight on before the colour self-test: until the PWM
          * channel is configured the backlight pin floats and the panel stays
