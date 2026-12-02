@@ -1311,6 +1311,15 @@ private:
         esp_lcd_panel_swap_xy(panel, PHONE_AV_HW_DISP_SWAP_XY);
         esp_lcd_panel_mirror(panel, PHONE_AV_HW_DISP_MIRROR_X, PHONE_AV_HW_DISP_MIRROR_Y);
 
+        /* Turn the backlight on before the colour self-test: until the PWM
+         * channel is configured the backlight pin floats and the panel stays
+         * dark, which made the boot-time colour flashes invisible. */
+        if (PHONE_AV_HW_DISP_BL != GPIO_NUM_NC) {
+            backlight_ =
+                new PwmBacklight(PHONE_AV_HW_DISP_BL, !PHONE_AV_HW_DISP_BL_ACTIVE_HIGH);
+            backlight_->SetBrightness(100);
+        }
+
         /* Bring-up self-test: paint solid colours straight through the panel
          * driver before LVGL starts. A visible flash proves the SPI data path
          * (wiring, CS/DC, clock) works and points any remaining black screen
@@ -1349,17 +1358,19 @@ private:
             }
         }
 
+        /* Turn the backlight on before the colour self-test: at 100 brightness
+         * the panel is dark until the PWM channel is configured, which is why
+         * the boot-time colour flashes were invisible on the bench. */
+        if (PHONE_AV_HW_DISP_BL != GPIO_NUM_NC) {
+            backlight_ =
+                new PwmBacklight(PHONE_AV_HW_DISP_BL, !PHONE_AV_HW_DISP_BL_ACTIVE_HIGH);
+            backlight_->SetBrightness(100);
+        }
+
         hw_display_ = new SpiLcdDisplay(
             panel_io, panel, PHONE_AV_HW_DISP_WIDTH, PHONE_AV_HW_DISP_HEIGHT,
             PHONE_AV_HW_DISP_OFFSET_X, PHONE_AV_HW_DISP_OFFSET_Y, PHONE_AV_HW_DISP_MIRROR_X,
             PHONE_AV_HW_DISP_MIRROR_Y, PHONE_AV_HW_DISP_SWAP_XY);
-        if (PHONE_AV_HW_DISP_BL != GPIO_NUM_NC) {
-            backlight_ =
-                new PwmBacklight(PHONE_AV_HW_DISP_BL, !PHONE_AV_HW_DISP_BL_ACTIVE_HIGH);
-            /* Force full brightness during bring-up; the saved value is
-             * restored once the panel is confirmed working. */
-            backlight_->SetBrightness(100);
-        }
         ESP_LOGI(TAG, "Local LCD ready (%dx%d, type=%d)", PHONE_AV_HW_DISP_WIDTH,
                  PHONE_AV_HW_DISP_HEIGHT, PHONE_AV_HW_DISP_TYPE);
         return true;
