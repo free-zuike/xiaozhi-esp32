@@ -1321,22 +1321,18 @@ private:
         }
 
         /* Bring-up self-test: paint solid colours straight through the panel
-         * driver before LVGL starts. A visible flash proves the SPI data path
-         * (wiring, CS/DC, clock) works and points any remaining black screen
-         * at the UI layer; no flash at all means the panel is not receiving
-         * commands/data. Byte order is irrelevant here — every colour differs
-         * from black whichever way the two bytes are swapped. */
+         * driver before LVGL starts. The buffer is a horizontal strip in
+         * internal DMA-capable RAM: a full-screen PSRAM buffer transfers
+         * nothing on this wiring, while LVGL's internal-RAM buffers work,
+         * which made the earlier test look like dead hardware. */
         {
             constexpr int kTestW = PHONE_AV_HW_DISP_WIDTH;
             constexpr int kTestH = PHONE_AV_HW_DISP_HEIGHT;
-            constexpr size_t kTestPixels = static_cast<size_t>(kTestW) * kTestH;
-            auto* frame = static_cast<uint16_t*>(
-                heap_caps_malloc(kTestPixels * sizeof(uint16_t), MALLOC_CAP_SPIRAM));
-            if (frame == nullptr) {
-                frame = static_cast<uint16_t*>(
-                    heap_caps_malloc(kTestPixels * sizeof(uint16_t), MALLOC_CAP_8BIT));
-            }
-            if (frame != nullptr) {
+            constexpr int kStripH = 20;
+            constexpr size_t kStripPixels = static_cast<size_t>(kTestW) * kStripH;
+            auto* strip = static_cast<uint16_t*>(
+                heap_caps_malloc(kStripPixels * sizeof(uint16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+            if (strip != nullptr) {
                 static const uint16_t kColors[] = {0xF800, 0x07E0, 0x001F, 0xFFFF};
                 static const char* kNames[] = {"red", "green", "blue", "white"};
                 for (int i = 0; i < 4; ++i) {
@@ -1345,16 +1341,18 @@ private:
                      * the names instead of showing shifted hues. */
                     const uint16_t color =
                         static_cast<uint16_t>((kColors[i] >> 8) | (kColors[i] << 8));
-                    for (size_t p = 0; p < kTestPixels; ++p) {
-                        frame[p] = color;
+                    for (size_t p = 0; p < kStripPixels; ++p) {
+                        strip[p] = color;
                     }
-                    esp_lcd_panel_draw_bitmap(panel, 0, 0, kTestW, kTestH, frame);
+                    for (int y = 0; y < kTestH; y += kStripH) {
+                        esp_lcd_panel_draw_bitmap(panel, 0, y, kTestW, y + kStripH, strip);
+                    }
                     ESP_LOGI(TAG, "LCD self-test: %s", kNames[i]);
                     vTaskDelay(pdMS_TO_TICKS(400));
                 }
-                heap_caps_free(frame);
+                heap_caps_free(strip);
             } else {
-                ESP_LOGW(TAG, "LCD self-test skipped: no frame buffer");
+                ESP_LOGW(TAG, "LCD self-test skipped: no internal frame buffer");
             }
         }
 
