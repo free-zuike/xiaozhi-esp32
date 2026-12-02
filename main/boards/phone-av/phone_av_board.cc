@@ -1149,6 +1149,8 @@ public:
         return codec != nullptr && codec->HwSpkActive();
     }
     bool HwDisplayActive() const { return hw_display_ != nullptr; }
+    int LcdVariantIndex() const { return lcd_variant_index_; }
+    const std::string& LcdVariantName() const { return lcd_variant_name_; }
     bool AutoListenEnabled() const { return auto_listen_.load(); }
     bool BargeInEnabled() {
         auto* codec = AudioCodecPtr();
@@ -1553,8 +1555,8 @@ esp_err_t PhoneAvStatusHandler(httpd_req_t* req) {
         "  \"speaker_samples\": " + std::to_string(sp_samples) + ",\n" +
         "  \"uptime_ms\": " + std::to_string(up) + ",\n" +
         "  \"reset_reason\": \"" + rr + "\",\n" +
-        "  \"lcd_variant\": " + std::to_string(board->lcd_variant_index_) + ",\n" +
-        "  \"lcd_variant_name\": \"" + board->lcd_variant_name_ + "\",\n" +
+        "  \"lcd_variant\": " + std::to_string(board->LcdVariantIndex()) + ",\n" +
+        "  \"lcd_variant_name\": \"" + board->LcdVariantName() + "\",\n" +
         "  \"assets_valid\": " + (assets_valid ? "true" : "false") + ",\n" +
         "  \"screen_status\": \"" + screen_status + "\",\n" +
         "  \"screen_emotion\": \"" + screen_emotion + "\",\n" +
