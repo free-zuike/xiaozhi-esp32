@@ -391,8 +391,15 @@ void Application::CheckAssetsVersion() {
     auto& assets = Assets::GetInstance();
 
     if (!assets.partition_valid()) {
-        ESP_LOGW(TAG, "Assets partition is disabled for board %s", BOARD_NAME);
-        return;
+        /* An empty assets partition is normal on first boot (boards shipped
+         * with CONFIG_FLASH_NONE_ASSETS). Only skip when the partition does
+         * not exist at all, otherwise the first assets download could never
+         * run and the web upload would appear to do nothing. */
+        if (!Assets::PartitionExists()) {
+            ESP_LOGW(TAG, "No assets partition for board %s", BOARD_NAME);
+            return;
+        }
+        ESP_LOGI(TAG, "Assets partition is empty; allowing the first download");
     }
 
     Settings settings("assets", true);

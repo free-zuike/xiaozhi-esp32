@@ -50,6 +50,11 @@ bool Assets::FindPartition(Assets* assets) {
     return true;
 }
 
+bool Assets::PartitionExists() {
+    return esp_partition_find_first(ESP_PARTITION_TYPE_ANY, ESP_PARTITION_SUBTYPE_ANY,
+                                    PARTITION_LABEL) != nullptr;
+}
+
 bool Assets::Apply(bool refresh_display_theme) {
     return strategy_ ? strategy_->Apply(this, refresh_display_theme) : false;
 }
