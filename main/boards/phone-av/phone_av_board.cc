@@ -1358,15 +1358,6 @@ private:
             }
         }
 
-        /* Turn the backlight on before the colour self-test: at 100 brightness
-         * the panel is dark until the PWM channel is configured, which is why
-         * the boot-time colour flashes were invisible on the bench. */
-        if (PHONE_AV_HW_DISP_BL != GPIO_NUM_NC) {
-            backlight_ =
-                new PwmBacklight(PHONE_AV_HW_DISP_BL, !PHONE_AV_HW_DISP_BL_ACTIVE_HIGH);
-            backlight_->SetBrightness(100);
-        }
-
         hw_display_ = new SpiLcdDisplay(
             panel_io, panel, PHONE_AV_HW_DISP_WIDTH, PHONE_AV_HW_DISP_HEIGHT,
             PHONE_AV_HW_DISP_OFFSET_X, PHONE_AV_HW_DISP_OFFSET_Y, PHONE_AV_HW_DISP_MIRROR_X,
