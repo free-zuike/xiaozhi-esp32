@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <expected>
 #include <functional>
@@ -345,7 +346,20 @@ std::string PhoneAvConfigPage(const std::string& message) {
         "<p class=\"hint\">默认关闭自动对话和播放时开麦：不会在没人时自己开聊，也不会听到自己的 TTS 后自问自答。开启“播放时开麦”才能打断，但可能出现自问自答。</p>"
         "<button type=\"submit\">保存并重启</button></form>"
         "<p><a href=\"/test_speaker\" target=\"_blank\">测试喇叭（1kHz 2 秒）</a>　"
-        "<a href=\"/wire_test\" target=\"_blank\">LCD 信号线测试</a></p>";
+        "<a href=\"/wire_test\" target=\"_blank\">LCD 信号线测试</a></p>"
+        "<h2>电机测试</h2>"
+        "<p>速度 <input id=\"spd\" type=\"number\" value=\"60\" min=\"0\" max=\"100\""
+        " style=\"width:80px\"> 时长(ms) <input id=\"ms\" type=\"number\" value=\"1500\""
+        " min=\"100\" max=\"10000\" style=\"width:100px\"></p>"
+        "<p><button type=\"button\" onclick=\"tank('forward')\">前进</button> "
+        "<button type=\"button\" onclick=\"tank('backward')\">后退</button> "
+        "<button type=\"button\" onclick=\"tank('left')\">左转</button> "
+        "<button type=\"button\" onclick=\"tank('right')\">右转</button> "
+        "<button type=\"button\" onclick=\"tank('stop')\">停止</button></p>"
+        "<p class=\"hint\">左转/右转是原地转向；指令到期会自动停止。电机电源必须接 TB6612 的 VM。</p>"
+        "<script>function tank(d){const s=document.getElementById('spd').value;"
+        "const m=document.getElementById('ms').value;"
+        "fetch('/tank?dir='+d+'&speed='+s+'&ms='+m).catch(()=>{});}</script>";
     if (!message.empty()) {
         html += "<p><b>" + message + "</b></p>";
     }
@@ -761,6 +775,31 @@ esp_err_t PhoneAvWireTestHandler(httpd_req_t* req) {
     return httpd_resp_send(req, html.c_str(), HTTPD_RESP_USE_STRLEN);
 }
 
+esp_err_t PhoneAvTankHandler(httpd_req_t* req) {
+    char query[128] = {};
+    char dir[16] = "stop";
+    int speed = 60;
+    int duration_ms = 1500;
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK) {
+        char value[24] = {};
+        if (httpd_query_key_value(query, "dir", value, sizeof(value)) == ESP_OK) {
+            snprintf(dir, sizeof(dir), "%s", value);
+        }
+        if (httpd_query_key_value(query, "speed", value, sizeof(value)) == ESP_OK) {
+            speed = static_cast<int>(strtol(value, nullptr, 10));
+        }
+        if (httpd_query_key_value(query, "ms", value, sizeof(value)) == ESP_OK) {
+            duration_ms = static_cast<int>(strtol(value, nullptr, 10));
+        }
+    }
+    auto* board = static_cast<PhoneAvBoard*>(&Board::GetInstance());
+    const bool ok = board->TankCommand(dir, speed, duration_ms);
+    std::string json = std::string("{\"ok\":") + (ok ? "true" : "false") +
+                       ",\"tank\":" + board->TankStatusJson() + "}";
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, json.c_str(), HTTPD_RESP_USE_STRLEN);
+}
+
 void StartPhoneAvConfigServer() {
     static std::atomic<bool> started{false};
     if (started.exchange(true)) {
@@ -825,6 +864,11 @@ void StartPhoneAvConfigServer() {
         .handler = PhoneAvWireTestStateHandler, .user_ctx = nullptr,
     };
     httpd_register_uri_handler(server, &wire_state_uri);
+    httpd_uri_t tank_uri = {
+        .uri = "/tank", .method = HTTP_GET,
+        .handler = PhoneAvTankHandler, .user_ctx = nullptr,
+    };
+    httpd_register_uri_handler(server, &tank_uri);
 
     esp_netif_t* netif = esp_netif_get_default_netif();
     esp_netif_ip_info_t info{};
@@ -1151,6 +1195,9 @@ public:
     bool HwDisplayActive() const { return hw_display_ != nullptr; }
     int LcdVariantIndex() const { return lcd_variant_index_; }
     const std::string& LcdVariantName() const { return lcd_variant_name_; }
+    bool TankCommand(const std::string& direction, int speed, int duration_ms) {
+        return tank_ && tank_->Move(direction, speed, duration_ms);
+    }
     bool AutoListenEnabled() const { return auto_listen_.load(); }
     bool BargeInEnabled() {
         auto* codec = AudioCodecPtr();
