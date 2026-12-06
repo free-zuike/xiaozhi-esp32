@@ -1570,7 +1570,7 @@ esp_err_t PhoneAvStatusHandler(httpd_req_t* req) {
 
 esp_err_t PhoneAvTankHandler(httpd_req_t* req) {
     char query[128] = {};
-    char dir[16] = "stop";
+    char dir[24] = "stop";
     int speed = 60;
     int duration_ms = 1500;
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK) {
