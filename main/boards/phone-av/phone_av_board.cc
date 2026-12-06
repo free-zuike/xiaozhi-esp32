@@ -83,6 +83,7 @@ namespace {
 
 // Diagnostics endpoint handler; defined below (after PhoneAvBoard is complete).
 esp_err_t PhoneAvStatusHandler(httpd_req_t* req);
+esp_err_t PhoneAvTankHandler(httpd_req_t* req);
 // Serves files straight out of the real assets partition: the same index.json
 // and emoji images that a physical LVGL display would consume.
 esp_err_t PhoneAvAssetsHandler(httpd_req_t* req);
@@ -773,31 +774,6 @@ esp_err_t PhoneAvWireTestHandler(httpd_req_t* req) {
         "setInterval(refresh,500);refresh();</script></body></html>";
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     return httpd_resp_send(req, html.c_str(), HTTPD_RESP_USE_STRLEN);
-}
-
-esp_err_t PhoneAvTankHandler(httpd_req_t* req) {
-    char query[128] = {};
-    char dir[16] = "stop";
-    int speed = 60;
-    int duration_ms = 1500;
-    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK) {
-        char value[24] = {};
-        if (httpd_query_key_value(query, "dir", value, sizeof(value)) == ESP_OK) {
-            snprintf(dir, sizeof(dir), "%s", value);
-        }
-        if (httpd_query_key_value(query, "speed", value, sizeof(value)) == ESP_OK) {
-            speed = static_cast<int>(strtol(value, nullptr, 10));
-        }
-        if (httpd_query_key_value(query, "ms", value, sizeof(value)) == ESP_OK) {
-            duration_ms = static_cast<int>(strtol(value, nullptr, 10));
-        }
-    }
-    auto* board = static_cast<PhoneAvBoard*>(&Board::GetInstance());
-    const bool ok = board->TankCommand(dir, speed, duration_ms);
-    std::string json = std::string("{\"ok\":") + (ok ? "true" : "false") +
-                       ",\"tank\":" + board->TankStatusJson() + "}";
-    httpd_resp_set_type(req, "application/json");
-    return httpd_resp_send(req, json.c_str(), HTTPD_RESP_USE_STRLEN);
 }
 
 void StartPhoneAvConfigServer() {
@@ -1591,6 +1567,33 @@ esp_err_t PhoneAvStatusHandler(httpd_req_t* req) {
     httpd_resp_set_type(req, "application/json; charset=utf-8");
     return httpd_resp_send(req, body.c_str(), HTTPD_RESP_USE_STRLEN);
 }
+
+esp_err_t PhoneAvTankHandler(httpd_req_t* req) {
+    char query[128] = {};
+    char dir[16] = "stop";
+    int speed = 60;
+    int duration_ms = 1500;
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK) {
+        char value[24] = {};
+        if (httpd_query_key_value(query, "dir", value, sizeof(value)) == ESP_OK) {
+            snprintf(dir, sizeof(dir), "%s", value);
+        }
+        if (httpd_query_key_value(query, "speed", value, sizeof(value)) == ESP_OK) {
+            speed = static_cast<int>(strtol(value, nullptr, 10));
+        }
+        if (httpd_query_key_value(query, "ms", value, sizeof(value)) == ESP_OK) {
+            duration_ms = static_cast<int>(strtol(value, nullptr, 10));
+        }
+    }
+    auto* board = static_cast<PhoneAvBoard*>(&Board::GetInstance());
+    const bool ok = board->TankCommand(dir, speed, duration_ms);
+    std::string json = std::string("{\"ok\":") + (ok ? "true" : "false") +
+                       ",\"tank\":" + board->TankStatusJson() + "}";
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, json.c_str(), HTTPD_RESP_USE_STRLEN);
+}
+
+
 
 }  // namespace
 
